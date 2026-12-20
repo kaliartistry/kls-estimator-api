@@ -1,3 +1,5 @@
+import { imagesForEstimate, RULE_VERSION } from '../lib/image-counts.js';
+
 export default async function handler(req, res) {
   // ===== Hardened CORS & headers =====
   const originsEnv = process.env.ALLOWED_ORIGINS || 'https://www.kalilovestories.com,https://kalilovestories.com';
@@ -58,11 +60,36 @@ export default async function handler(req, res) {
       return Math.max(min, Math.min(max, Math.floor(n)));
     };
     const pick = (v, arr, def) => arr.includes(v) ? v : def;
+    const parseWholeHours = (v) => {
+      if (v === undefined || v === null || v === '') return null;
+      const n = typeof v === 'number' ? v : Number(v);
+      if (!Number.isInteger(n)) return null;
+      return n;
+    };
+    const parseBoolean = (v) => {
+      if (v === undefined || v === null || v === '') return false;
+      if (v === true || v === 'true') return true;
+      if (v === false || v === 'false') return false;
+      return null;
+    };
+    const hoursLabel = (n) => `${n} ${n === 1 ? 'hour' : 'hours'}`;
 
-    const coverageHours = clampInt(body.coverageHours, 0, 24, 0);
-    const extraHours    = clampInt(body.extraHours,    0, 24, 0);
+    const coverageHours = parseWholeHours(body.coverageHours);
+    if (coverageHours === null || coverageHours < 3 || coverageHours > 24) {
+      return res.status(400).json({ error: 'coverageHours must be a whole number from 3 to 24' });
+    }
+    let extraHours = 0;
+    if (!(body.extraHours === undefined || body.extraHours === null || body.extraHours === '')) {
+      extraHours = parseWholeHours(body.extraHours);
+      if (extraHours === null || extraHours < 0 || extraHours > 24) {
+        return res.status(400).json({ error: 'extraHours must be a whole number from 0 to 24' });
+      }
+    }
     const guestCount    = clampInt(body.guestCount,    0, 2000, 0);
-    const secondShooter = !!body.secondShooter;
+    const secondShooter = parseBoolean(body.secondShooter);
+    if (secondShooter === null) {
+      return res.status(400).json({ error: 'secondShooter must be a boolean' });
+    }
     const album         = pick(body.album, ['No','Yes'], 'No');
     const locs          = clampInt(body.locs, 0, 10, 0);
     const engagement    = pick(body.engagement, ['No','Yes'], 'No');
@@ -121,12 +148,17 @@ export default async function handler(req, res) {
     const min = Math.round(total * 0.95);
     const max = Math.round(total * 1.15);
 
-    // Return only RANGE + checklist (no itemized $)
+    // Kali Love Stories image counts, computed on the server from total coverage hours (base + additional).
+    const images = imagesForEstimate(totalH, secondShooter);
+
+    // Return only RANGE + checklist (no itemized $), plus image counts.
     return res.status(200).json({
       min, max,
+      images,
+      ruleVersion: RULE_VERSION,
       checklist: {
-        coverage: `${h === 8 ? '8+ hours' : `${h} hours`} + Extra: ${ex}h`,
-        totalCoverage: `${totalH} hours`,
+        coverage: `${h === 8 ? '8+ hours' : hoursLabel(h)} + Extra: ${ex}h`,
+        totalCoverage: hoursLabel(totalH),
         secondShooter: secondShooter ? 'Yes' : 'No',
         guestCount: Number.isFinite(g) ? String(g) : '—',
         type: Number.isFinite(g) ? (g <= 50 ? 'Micro Wedding' : 'Traditional Wedding') : '—',
