@@ -105,7 +105,7 @@ test('second shooter keeps the same counts', async () => {
 test('display lines are plain numbers, never "minimum" or "at least"', async () => {
   for (let h = 3; h <= 12; h++) {
     const line = imagesForEstimate(h).display;
-    assert.match(line, /^\d+ images, every one edited, \d+ hand-retouched\.$/);
+    assert.match(line, /^\d+ images, every one edited, \d+ in-depth retouched\.$/);
     assert.doesNotMatch(line, /minimum|at least/i);
   }
   const r = await call(base(3));
@@ -127,7 +127,7 @@ test('prices unchanged: 3h, no add-ons, a year out is $1,378-$1,667', async () =
   const r = await call(base(3));
   assert.equal(r.body.min, 1378);
   assert.equal(r.body.max, 1667);
-  assert.equal(r.body.images.display, '200 images, every one edited, 50 hand-retouched.');
+  assert.equal(r.body.images.display, '200 images, every one edited, 50 in-depth retouched.');
   assert.ok(r.body.checklist.totalCoverage);
 });
 

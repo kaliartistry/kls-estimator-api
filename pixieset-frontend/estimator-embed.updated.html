@@ -77,7 +77,7 @@ function validate(v){
 function payload(v){return Object.fromEntries(['coverageHours','extraHours','guestCount','secondShooter','album','locs','engagement','rehearsal','secondDay','drone','timeline'].map(k=>[k,v[k]]));}
 const checklistKeys=['coverage','totalCoverage','secondShooter','guestCount','type','timeline','album','locs','engagement','rehearsal','secondDay','drone'];
 function validResponse(data){return !!data && Number.isFinite(data.min)&&Number.isFinite(data.max)&&data.min>=0&&data.max>=data.min&&!!data.checklist&&checklistKeys.every(k=>['string','number','boolean'].includes(typeof data.checklist[k]));}
-const plainNumberLine=(images,retouched)=>`${images} images, every one edited, ${retouched} hand-retouched.`;
+const plainNumberLine=(images,retouched)=>`${images} images, every one edited, ${retouched} in-depth retouched.`;
 function imageLine(data){const im=data&&data.images;if(!im||!Number.isFinite(im.images)||!Number.isFinite(im.retouched))return '';const line=typeof im.display==='string'&&im.display?im.display:plainNumberLine(im.images,im.retouched);return /minimum|at least/i.test(line)?'':line;}
 function secondShooterNote(data){const im=data&&data.images;return im&&im.second_shooter&&typeof im.second_shooter_note==='string'?im.second_shooter_note:'';}
 const formatRange=(data)=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(data.min)+' – '+new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0}).format(data.max);
