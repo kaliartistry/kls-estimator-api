@@ -52,11 +52,11 @@ test('base + additional hours map to total hours (3+1=4, 3+3=6, 3+4=7, 5+2=7, 5+
   }
 });
 
-test('past 8h: +60 images and +5 retouched per hour (PROVISIONAL)', () => {
+test('past 8h: +60 images and +5 retouched per hour (DECIDED 1:20 AM ET)', () => {
   assert.deepEqual([countsForHours(9).images, countsForHours(9).retouched], [560, 80]);
   assert.deepEqual([countsForHours(10).images, countsForHours(10).retouched], [620, 85]);
   assert.deepEqual([countsForHours(12).images, countsForHours(12).retouched], [740, 95]);
-  assert.equal(countsForHours(9).provisional, true);
+  assert.equal(countsForHours(9).provisional, false);
 });
 
 test('below 3h returns null (estimator base starts at 3h)', () => {

@@ -18,8 +18,9 @@ export const HOURLY_TABLE = Object.freeze({
   8: [500, 75],
 });
 
-// PROVISIONAL default for hours past 8 (Kali has not set this yet).
-export const PAST_8H = Object.freeze({ imagesPerHour: 60, retouchedPerHour: 5, provisional: true });
+// Hours past 8: +60 images and +5 retouched per hour. DECIDED (Kali delegated the pricing picks;
+// locked by the parent agent, Dec 20 2026, 1:20 AM ET).
+export const PAST_8H = Object.freeze({ imagesPerHour: 60, retouchedPerHour: 5, provisional: false });
 
 // Retouched counts go in steps of 5, rounded up.
 export const roundUpTo5 = (n) => Math.ceil(n / 5) * 5;
@@ -44,7 +45,7 @@ export function countsForHours(totalHours) {
     images: baseImages + extra * PAST_8H.imagesPerHour,
     retouched: roundUpTo5(baseRetouched + extra * PAST_8H.retouchedPerHour),
     beyondEight: true,
-    provisional: true,
+    provisional: false,
   };
 }
 
