@@ -1,8 +1,9 @@
 // Tests for the pricing-2026-12-20 local build (Kali Love Stories estimator only). Run: node --test
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import handler from '../api/estimate.js';
-import { countsForHours, imagesForEstimate, roundUpTo5, SECOND_SHOOTER } from '../api/image-counts.js';
+import { countsForHours, imagesForEstimate, roundUpTo5, SECOND_SHOOTER } from '../lib/image-counts.js';
 
 function call(body, { method = 'POST', origin = 'https://www.kalilovestories.com' } = {}) {
   return new Promise((resolve) => {
@@ -64,6 +65,25 @@ test('below 3h returns null (estimator base starts at 3h)', () => {
   assert.equal(countsForHours('x'), null);
 });
 
+test('coverage below 3 is rejected with 400 and does not return a 3h price', async () => {
+  for (const coverageHours of [undefined, 0, 1, 2, '0', '1', '2']) {
+    const body = base(3);
+    if (coverageHours === undefined) delete body.coverageHours;
+    else body.coverageHours = coverageHours;
+    const r = await call(body);
+    assert.equal(r.code, 400, `coverageHours=${coverageHours}`);
+    assert.equal(r.body.min, undefined);
+    assert.equal(r.body.images, undefined);
+    assert.match(r.body.error, /coverageHours/);
+  }
+});
+
+test('checklist hour labels use hour/hours grammar', async () => {
+  const r = await call(base(3));
+  assert.equal(r.body.checklist.coverage, '3 hours + Extra: 0h');
+  assert.equal(r.body.checklist.totalCoverage, '3 hours');
+});
+
 test('retouched counts round up to steps of 5', () => {
   assert.equal(roundUpTo5(52), 55);
   assert.equal(roundUpTo5(55), 55);
@@ -114,4 +134,45 @@ test('prices unchanged: 3h, no add-ons, a year out is $1,378-$1,667', async () =
 test('existing guards still work: GET 405, foreign origin 403', async () => {
   assert.equal((await call(base(3), { method: 'GET' })).code, 405);
   assert.equal((await call(base(3), { origin: 'https://example.com' })).code, 403);
+});
+
+test('fractional hours are rejected instead of floored separately', async () => {
+  assert.equal(countsForHours(3.9), null);
+  assert.equal(countsForHours(4.1), null);
+  for (const [coverageHours, extraHours] of [[3.9, 0], [3, 1.9], [3.9, 1.9], ['3.5', '0'], ['3', '1.5']]) {
+    const r = await call(base(coverageHours, extraHours));
+    assert.equal(r.code, 400, `${coverageHours}+${extraHours}`);
+    assert.match(r.body.error, /whole number/);
+  }
+  const whole = await call(base(3, 1));
+  assert.equal(whole.code, 200);
+  assert.equal(whole.body.images.total_hours, 4);
+  assert.equal(whole.body.checklist.totalCoverage, '4 hours');
+});
+
+test('string booleans are parsed strictly and "false" does not add a second shooter', async () => {
+  const asFalse = await call(base(3, 0, { secondShooter: 'false' }));
+  assert.equal(asFalse.code, 200);
+  assert.equal(asFalse.body.min, 1378);
+  assert.equal(asFalse.body.max, 1667);
+  assert.equal(asFalse.body.checklist.secondShooter, 'No');
+  assert.equal(asFalse.body.images.second_shooter, false);
+
+  const asTrue = await call(base(3, 0, { secondShooter: 'true' }));
+  assert.equal(asTrue.code, 200);
+  assert.equal(asTrue.body.min, 1853);
+  assert.equal(asTrue.body.max, 2243);
+  assert.equal(asTrue.body.checklist.secondShooter, 'Yes');
+
+  const rejected = await call(base(3, 0, { secondShooter: 'yes' }));
+  assert.equal(rejected.code, 400);
+  assert.match(rejected.body.error, /secondShooter/);
+});
+
+test('updated Pixieset embed writes the count line with textContent and hides it when images is missing', () => {
+  const html = readFileSync(new URL('../pixieset-frontend/estimator-embed.updated.html', import.meta.url), 'utf8');
+  assert.match(html, /\$\('image-count'\)\.textContent=imgText/);
+  assert.match(html, /\$\('image-count'\)\.hidden=!imgText/);
+  assert.match(html, /if\(!im\|\|!Number\.isFinite\(im\.images\)\|\|!Number\.isFinite\(im\.retouched\)\)return ''/);
+  assert.doesNotMatch(html, /innerHTML/);
 });
