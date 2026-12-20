@@ -1,3 +1,5 @@
+import { imagesForEstimate, RULE_VERSION } from './image-counts.js';
+
 export default async function handler(req, res) {
   // ===== Hardened CORS & headers =====
   const originsEnv = process.env.ALLOWED_ORIGINS || 'https://www.kalilovestories.com,https://kalilovestories.com';
@@ -121,9 +123,14 @@ export default async function handler(req, res) {
     const min = Math.round(total * 0.95);
     const max = Math.round(total * 1.15);
 
-    // Return only RANGE + checklist (no itemized $)
+    // Kali Love Stories image counts, computed on the server from total coverage hours (base + additional).
+    const images = imagesForEstimate(totalH, secondShooter);
+
+    // Return only RANGE + checklist (no itemized $), plus image counts.
     return res.status(200).json({
       min, max,
+      images,
+      ruleVersion: RULE_VERSION,
       checklist: {
         coverage: `${h === 8 ? '8+ hours' : `${h} hours`} + Extra: ${ex}h`,
         totalCoverage: `${totalH} hours`,
